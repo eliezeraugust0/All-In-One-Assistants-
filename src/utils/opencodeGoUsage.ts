@@ -17,7 +17,7 @@ function isNumber(value: unknown): value is number {
 export function parseOpencodeGoUsageWindows(
   data: UsageData,
 ): OpencodeGoUsageWindow[] {
-  if (!data.extra?.startsWith("{")) return [];
+  if (!data.extra?.trimStart().startsWith("{")) return [];
 
   try {
     const parsed = JSON.parse(data.extra) as {

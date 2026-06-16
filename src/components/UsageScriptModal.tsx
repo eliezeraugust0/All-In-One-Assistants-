@@ -32,6 +32,8 @@ import { formatUsageDataSummary } from "@/utils/usageDisplay";
 import {
   getOpencodeGoUsageQueryKey,
   isOpencodeGoTemplate,
+  formatOpencodeGoInlineWindow,
+  parseOpencodeGoUsageWindows,
 } from "@/utils/opencodeGoUsage";
 
 interface UsageScriptModalProps {
@@ -564,12 +566,14 @@ const UsageScriptModal: React.FC<UsageScriptModalProps> = ({
           authCookie,
         );
         if (result.success && result.data && result.data.length > 0) {
-          const summary = result.data
-            .map(
-              (d) =>
-                `${d.planName || "?"}: ${Math.round(d.used ?? 0)}% (${d.extra || ""})`,
-            )
-            .join(", ");
+          const d = result.data[0];
+          const windows = parseOpencodeGoUsageWindows(d);
+          const summary =
+            windows.length > 0
+              ? windows
+                  .map((w) => formatOpencodeGoInlineWindow(t, w))
+                  .join(", ")
+              : `${d.planName || "?"}: ${Math.round(d.used ?? 0)}%`;
           toast.success(`${t("usageScript.testSuccess")}${summary}`, {
             duration: 3000,
             closeButton: true,

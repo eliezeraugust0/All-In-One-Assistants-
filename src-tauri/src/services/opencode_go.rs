@@ -49,7 +49,7 @@ fn build_re(window_label: &str) -> (Regex, Regex) {
     // usagePercent 在前
     let pct_first = Regex::new(
         &format!(
-            r"{usage}:\$R\[\d+\]=\{{[^}}]*usagePercent:(-?\d+(?:\.\d+)?)[^}}]*resetInSec:(-?\d+(?:\.\d+)?)[^}}]*\}}",
+            r"{usage}:\$R\[\d+\]=\{{[^}}]*usagePercent:(-?\d+(?:\.\d+)?)[^}}]*resetInSec:(\d+)[^}}]*\}}",
             usage = regex::escape(window_label),
         )
     ).expect("invalid regex");
@@ -57,7 +57,7 @@ fn build_re(window_label: &str) -> (Regex, Regex) {
     // resetInSec 在前
     let reset_first = Regex::new(
         &format!(
-            r"{usage}:\$R\[\d+\]=\{{[^}}]*resetInSec:(-?\d+(?:\.\d+)?)[^}}]*usagePercent:(-?\d+(?:\.\d+)?)[^}}]*\}}",
+            r"{usage}:\$R\[\d+\]=\{{[^}}]*resetInSec:(\d+)[^}}]*usagePercent:(-?\d+(?:\.\d+)?)[^}}]*\}}",
             usage = regex::escape(window_label),
         )
     ).expect("invalid regex");
@@ -252,7 +252,7 @@ pub async fn get_opencode_go_quota(workspace_id: &str, auth_cookie: &str) -> Usa
     let url = format!(
         "{}{}{}",
         DASHBOARD_URL_PREFIX,
-        urlencoding(workspace_id),
+        urlencoding(ws),
         DASHBOARD_URL_SUFFIX,
     );
 
@@ -262,7 +262,7 @@ pub async fn get_opencode_go_quota(workspace_id: &str, auth_cookie: &str) -> Usa
         .get(&url)
         .header("User-Agent", USER_AGENT)
         .header("Accept", "text/html")
-        .header("Cookie", build_cookie_header(auth_cookie))
+        .header("Cookie", build_cookie_header(cookie))
         .timeout(REQUEST_TIMEOUT)
         .send()
         .await

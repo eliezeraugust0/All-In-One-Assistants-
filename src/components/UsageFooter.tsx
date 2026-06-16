@@ -33,7 +33,7 @@ interface UsageFooterProps {
 /** UsageData → QuotaTier 转换（Token Plan 使用） */
 function toQuotaTier(data: UsageData): QuotaTier {
   const extra = data.extra;
-  if (extra && extra.startsWith("{")) {
+  if (extra && extra.trimStart().startsWith("{")) {
     try {
       const parsed = JSON.parse(extra);
       return {
@@ -90,18 +90,18 @@ const UsageFooter: React.FC<UsageFooterProps> = ({
     }),
     queryFn: async () => {
       if (!opencodeGoWorkspaceId || !opencodeGoAuthCookie) {
-        return {
-          success: false,
-          data: undefined,
-          error: "OpenCode Go credentials not configured",
-        };
+        throw new Error("OpenCode Go credentials not configured");
       }
       return usageApi.getOpencodeGoQuota(
         opencodeGoWorkspaceId,
         opencodeGoAuthCookie,
       );
     },
-    enabled: usageEnabled && isOpencodeGo,
+    enabled:
+      usageEnabled &&
+      isOpencodeGo &&
+      !!opencodeGoWorkspaceId &&
+      !!opencodeGoAuthCookie,
     refetchInterval:
       isOpencodeGo && shouldAutoQuery && autoQueryInterval > 0
         ? Math.max(autoQueryInterval, 1) * 60 * 1000
