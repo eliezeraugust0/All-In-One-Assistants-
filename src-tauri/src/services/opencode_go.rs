@@ -192,9 +192,7 @@ fn clamp_usage_percent(raw: f64) -> f64 {
     // clamp panics on NaN or min > max; parsed f64 from the regex is never NaN.
     let clamped = raw.clamp(0.0, 100.0);
     if (raw - clamped).abs() > f64::EPSILON {
-        log::warn!(
-            "OpenCode Go usage percent {raw} out of range, clamped to {clamped}"
-        );
+        log::warn!("OpenCode Go usage percent {raw} out of range, clamped to {clamped}");
     }
     clamped
 }
@@ -282,9 +280,7 @@ pub async fn get_opencode_go_quota(workspace_id: &str, auth_cookie: &str) -> Usa
             "OpenCode Go dashboard HTTP {status} for workspace {workspace_id}: {}",
             body.chars().take(500).collect::<String>()
         );
-        return make_error(format!(
-            "OpenCode Go dashboard returned HTTP {status}"
-        ));
+        return make_error(format!("OpenCode Go dashboard returned HTTP {status}"));
     }
 
     let html = match resp.text().await {
