@@ -498,6 +498,16 @@ export function ProviderCard({
                       provider.meta?.usage_script?.autoQueryInterval ?? 0
                     }
                   />
+                ) : isOpencodeGoUsage ? (
+                  <UsageFooter
+                    provider={provider}
+                    providerId={provider.id}
+                    appId={appId}
+                    usageEnabled={usageEnabled}
+                    isCurrent={isCurrent}
+                    isInConfig={isInConfig}
+                    inline={true}
+                  />
                 ) : null
               ) : hasMultiplePlans ? (
                 <div className="flex items-center gap-2 text-xs text-gray-600 dark:text-gray-400">
@@ -566,7 +576,9 @@ export function ProviderCard({
                   : undefined
               }
               onConfigureUsage={
-                (isOfficial && !supportsOfficialSubscription) ||
+                (isOfficial &&
+                  !supportsOfficialSubscription &&
+                  !isOpencodeGoUsage) ||
                 isCopilot ||
                 isCodexOauth
                   ? undefined
