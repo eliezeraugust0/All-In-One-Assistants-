@@ -29,6 +29,10 @@ import {
   detectCodingPlanProvider,
 } from "@/config/codingPlanProviders";
 import { formatUsageDataSummary } from "@/utils/usageDisplay";
+import {
+  getOpencodeGoUsageQueryKey,
+  isOpencodeGoTemplate,
+} from "@/utils/opencodeGoUsage";
 
 interface UsageScriptModalProps {
   provider: Provider;
@@ -113,6 +117,9 @@ const generatePresetTemplates = (
 
   // 官方订阅额度查询不需要脚本，使用 CLI/OAuth 凭据调用官方 API
   [TEMPLATE_TYPES.OFFICIAL_SUBSCRIPTION]: "",
+
+  // OpenCode Go 套餐不需要脚本，使用专用 Rust 查询
+  [TEMPLATE_TYPES.OPENCODE_GO]: "",
 });
 
 // 模板名称国际化键映射
@@ -125,6 +132,7 @@ const TEMPLATE_NAME_KEYS: Record<string, string> = {
   [TEMPLATE_TYPES.BALANCE]: "usageScript.templateBalance",
   [TEMPLATE_TYPES.OFFICIAL_SUBSCRIPTION]:
     "usageScript.templateOfficialSubscription",
+  [TEMPLATE_TYPES.OPENCODE_GO]: "usageScript.templateOpencodeGo",
 };
 
 /** 官方余额查询供应商检测 */
@@ -183,6 +191,7 @@ const NATIVE_USAGE_TEMPLATES = new Set<string>([
   TEMPLATE_TYPES.TOKEN_PLAN,
   TEMPLATE_TYPES.BALANCE,
   TEMPLATE_TYPES.OFFICIAL_SUBSCRIPTION,
+  TEMPLATE_TYPES.OPENCODE_GO,
 ]);
 
 const UsageScriptModal: React.FC<UsageScriptModalProps> = ({
@@ -293,7 +302,9 @@ const UsageScriptModal: React.FC<UsageScriptModalProps> = ({
       const normalizedScript = createUsageScript(savedScript);
       if (
         isOfficialSubscription &&
-        normalizedScript.templateType !== TEMPLATE_TYPES.OFFICIAL_SUBSCRIPTION
+        normalizedScript.templateType !==
+          TEMPLATE_TYPES.OFFICIAL_SUBSCRIPTION &&
+        !isOpencodeGoTemplate(normalizedScript.templateType)
       ) {
         return createUsageScript();
       }
@@ -397,7 +408,9 @@ const UsageScriptModal: React.FC<UsageScriptModalProps> = ({
       if (
         existingScript?.templateType &&
         (!isOfficialSubscription ||
-          existingScript.templateType === TEMPLATE_TYPES.OFFICIAL_SUBSCRIPTION)
+          existingScript.templateType ===
+            TEMPLATE_TYPES.OFFICIAL_SUBSCRIPTION ||
+          isOpencodeGoTemplate(existingScript.templateType))
       ) {
         return existingScript.templateType as string;
       }
@@ -429,6 +442,7 @@ const UsageScriptModal: React.FC<UsageScriptModalProps> = ({
 
   const [showApiKey, setShowApiKey] = useState(false);
   const [showAccessToken, setShowAccessToken] = useState(false);
+  const [showAuthCookie, setShowAuthCookie] = useState(false);
 
   const handleEnableToggle = (checked: boolean) => {
     if (checked && !settingsData?.usageConfirmed) {
@@ -475,6 +489,7 @@ const UsageScriptModal: React.FC<UsageScriptModalProps> = ({
         | "token_plan"
         | "balance"
         | "official_subscription"
+        | "opencode_go"
         | undefined,
     };
     onSave(scriptWithTemplate);
@@ -527,6 +542,45 @@ const UsageScriptModal: React.FC<UsageScriptModalProps> = ({
             closeButton: true,
           });
           queryClient.setQueryData(["usage", provider.id, appId], result);
+        } else {
+          toast.error(
+            `${t("usageScript.testFailed")}: ${result.error || t("endpointTest.noResult")}`,
+            { duration: 5000 },
+          );
+        }
+        return;
+      }
+
+      // OpenCode Go 套餐使用专用 Rust 爬虫
+      if (selectedTemplate === TEMPLATE_TYPES.OPENCODE_GO) {
+        const workspaceId = script.opencodeGoWorkspaceId ?? "";
+        const authCookie = script.opencodeGoAuthCookie ?? "";
+        if (!workspaceId || !authCookie) {
+          toast.error(t("usageScript.opencodeGoMissingFields"));
+          return;
+        }
+        const result = await usageApi.getOpencodeGoQuota(
+          workspaceId,
+          authCookie,
+        );
+        if (result.success && result.data && result.data.length > 0) {
+          const summary = result.data
+            .map(
+              (d) =>
+                `${d.planName || "?"}: ${Math.round(d.used ?? 0)}% (${d.extra || ""})`,
+            )
+            .join(", ");
+          toast.success(`${t("usageScript.testSuccess")}${summary}`, {
+            duration: 3000,
+            closeButton: true,
+          });
+          queryClient.setQueryData(
+            getOpencodeGoUsageQueryKey(provider.id, appId, {
+              workspaceId,
+              authCookie,
+            }),
+            result,
+          );
         } else {
           toast.error(
             `${t("usageScript.testFailed")}: ${result.error || t("endpointTest.noResult")}`,
@@ -757,6 +811,16 @@ const UsageScriptModal: React.FC<UsageScriptModalProps> = ({
           accessToken: undefined,
           userId: undefined,
         });
+      } else if (presetName === TEMPLATE_TYPES.OPENCODE_GO) {
+        // OpenCode Go 套餐不需要脚本，使用 Rust 原生爬虫
+        setScript({
+          ...script,
+          code: "",
+          apiKey: undefined,
+          baseUrl: undefined,
+          accessToken: undefined,
+          userId: undefined,
+        });
       }
       setSelectedTemplate(presetName);
     }
@@ -848,11 +912,15 @@ const UsageScriptModal: React.FC<UsageScriptModalProps> = ({
                   if (isCopilotProvider) {
                     return name === TEMPLATE_TYPES.GITHUB_COPILOT;
                   }
-                  // 官方 CLI/OAuth 供应商只显示官方订阅额度模板
+                  // 官方 CLI/OAuth 供应商：显示官方订阅额度 + OpenCode Go 套餐
                   if (isOfficialSubscription) {
-                    return name === TEMPLATE_TYPES.OFFICIAL_SUBSCRIPTION;
+                    return (
+                      name === TEMPLATE_TYPES.OFFICIAL_SUBSCRIPTION ||
+                      name === TEMPLATE_TYPES.OPENCODE_GO
+                    );
                   }
-                  // 非 Copilot 供应商不显示 copilot 模板
+                  // 非 Copilot 供应商不显示 copilot 和官方订阅额度模板
+                  // 但显示 OpenCode Go
                   return (
                     name !== TEMPLATE_TYPES.GITHUB_COPILOT &&
                     name !== TEMPLATE_TYPES.OFFICIAL_SUBSCRIPTION
@@ -983,6 +1051,79 @@ const UsageScriptModal: React.FC<UsageScriptModalProps> = ({
               <div className="space-y-2 border-t border-white/10 pt-3">
                 <p className="text-sm text-muted-foreground">
                   {t("usageScript.officialSubscriptionHint")}
+                </p>
+              </div>
+            )}
+
+            {/* OpenCode Go 套餐模式：凭证配置 */}
+            {selectedTemplate === TEMPLATE_TYPES.OPENCODE_GO && (
+              <div className="space-y-4 border-t border-white/10 pt-3">
+                <p className="text-sm text-muted-foreground">
+                  {t("usageScript.opencodeGoHint")}
+                </p>
+                <div className="grid gap-4 md:grid-cols-2">
+                  <div className="space-y-2">
+                    <Label htmlFor="usage-opencode-go-workspace-id">
+                      Workspace ID
+                    </Label>
+                    <Input
+                      id="usage-opencode-go-workspace-id"
+                      type="text"
+                      value={script.opencodeGoWorkspaceId || ""}
+                      onChange={(e) =>
+                        setScript({
+                          ...script,
+                          opencodeGoWorkspaceId: e.target.value,
+                        })
+                      }
+                      placeholder="ws_xxxxxxxxxxxx"
+                      autoComplete="off"
+                      className="border-white/10"
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="usage-opencode-go-auth-cookie">
+                      Auth Cookie
+                    </Label>
+                    <div className="relative">
+                      <Input
+                        id="usage-opencode-go-auth-cookie"
+                        type={showAuthCookie ? "text" : "password"}
+                        value={script.opencodeGoAuthCookie || ""}
+                        onChange={(e) =>
+                          setScript({
+                            ...script,
+                            opencodeGoAuthCookie: e.target.value,
+                          })
+                        }
+                        placeholder="eyJ..."
+                        autoComplete="off"
+                        className="border-white/10 pr-10"
+                      />
+                      {script.opencodeGoAuthCookie && (
+                        <button
+                          type="button"
+                          onClick={() => setShowAuthCookie(!showAuthCookie)}
+                          className="absolute inset-y-0 right-0 flex items-center pr-3 text-muted-foreground hover:text-foreground transition-colors"
+                          aria-label={
+                            showAuthCookie
+                              ? t("apiKeyInput.hide")
+                              : t("apiKeyInput.show")
+                          }
+                        >
+                          {showAuthCookie ? (
+                            <EyeOff size={16} />
+                          ) : (
+                            <Eye size={16} />
+                          )}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+                <p className="text-xs text-amber-600 dark:text-amber-400 mt-2">
+                  ⚠️ {t("usage.opencodeGoAuthWarning")}
                 </p>
               </div>
             )}

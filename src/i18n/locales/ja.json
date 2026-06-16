@@ -1510,7 +1510,11 @@
     "pricingAdded": "価格設定が追加されました",
     "pricingUpdated": "価格設定が更新されました",
     "cacheReadCostPerMillion": "キャッシュ読み取りコスト（100万トークンあたり、USD）",
-    "cacheCreationCostPerMillion": "キャッシュ書き込みコスト（100万トークンあたり、USD）"
+    "cacheCreationCostPerMillion": "キャッシュ書き込みコスト（100万トークンあたり、USD）",
+    "opencodeGoInlineFormat": "{{label}}残り{{remaining}}{{unit}}{{resetIn}}",
+    "windowLabelWeekly": "週間",
+    "windowLabelMonthly": "月間",
+    "opencodeGoAuthWarning": "認証Cookieはローカルディスクに保存されます。この認証情報を含む設定エクスポートを共有しないでください。"
   },
   "usageScript": {
     "title": "利用状況を設定",
@@ -1526,10 +1530,13 @@
     "templateTokenPlan": "Token Plan",
     "templateBalance": "公式",
     "templateOfficialSubscription": "公式サブスクリプション",
+    "templateOpencodeGo": "OpenCode Go プラン",
     "copilotAutoAuth": "OAuth 認証を自動使用、手動設定不要",
     "tokenPlanHint": "プロバイダーのAPI KeyとBase URLを使用してToken Planクォータを自動クエリ",
     "balanceHint": "プロバイダーのAPI Keyを使用してアカウント残高を自動クエリ",
     "officialSubscriptionHint": "ローカル CLI の OAuth 認証情報を読み取り、公式 API でサブスクリプション枠を照会します。既定では無効で、有効化した後のみリクエストします。",
+    "opencodeGoHint": "OpenCode Go Workspace ID と Auth Cookie を入力してプラン使用量を照会",
+    "opencodeGoMissingFields": "Workspace ID と Auth Cookie を入力してください",
     "resetDate": "リセット日",
     "premiumRequests": "Premium リクエスト",
     "credentialsConfig": "認証情報",

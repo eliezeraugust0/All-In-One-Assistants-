@@ -1,11 +1,24 @@
 import React from "react";
 import { RefreshCw, AlertCircle, Clock } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { useQuery } from "@tanstack/react-query";
 import { type AppId } from "@/lib/api";
 import { useUsageQuery } from "@/lib/query/queries";
 import { UsageData, Provider } from "@/types";
+import { usageApi } from "@/lib/api/usage";
 import { TierBadge } from "@/components/SubscriptionQuotaFooter";
 import type { QuotaTier } from "@/types/subscription";
+import {
+  formatOpencodeGoInlineWindow,
+  getOpencodeGoUsageQueryKey,
+  isOpencodeGoTemplate,
+  parseOpencodeGoUsageWindows,
+  type OpencodeGoUsageWindow,
+} from "@/utils/opencodeGoUsage";
+
+// Progress bar color thresholds for usage percentage
+const USAGE_WARNING_THRESHOLD = 70;
+const USAGE_CRITICAL_THRESHOLD = 90;
 
 interface UsageFooterProps {
   provider: Provider;
@@ -54,6 +67,13 @@ const UsageFooter: React.FC<UsageFooterProps> = ({
   const { t } = useTranslation();
   const isTokenPlan =
     provider.meta?.usage_script?.templateType === "token_plan";
+  const isOpencodeGo = isOpencodeGoTemplate(
+    provider.meta?.usage_script?.templateType,
+  );
+  const opencodeGoWorkspaceId =
+    provider.meta?.usage_script?.opencodeGoWorkspaceId ?? "";
+  const opencodeGoAuthCookie =
+    provider.meta?.usage_script?.opencodeGoAuthCookie ?? "";
 
   // 统一的用量查询（自动查询仅对当前激活的供应商启用）
   // OpenCode（累加模式）：使用 isInConfig 代替 isCurrent
@@ -62,15 +82,51 @@ const UsageFooter: React.FC<UsageFooterProps> = ({
     ? provider.meta?.usage_script?.autoQueryInterval || 0
     : 0;
 
-  const {
-    data: usage,
-    isFetching: loading,
-    lastQueriedAt,
-    refetch,
-  } = useUsageQuery(providerId, appId, {
-    enabled: usageEnabled,
-    autoQueryInterval,
+  // ── OpenCode Go 套餐：独立查询路径（不使用 queryProviderUsage 路由） ──
+  const opencodeGoQuery = useQuery({
+    queryKey: getOpencodeGoUsageQueryKey(providerId, appId, {
+      workspaceId: opencodeGoWorkspaceId,
+      authCookie: opencodeGoAuthCookie,
+    }),
+    queryFn: async () => {
+      if (!opencodeGoWorkspaceId || !opencodeGoAuthCookie) {
+        return {
+          success: false,
+          data: undefined,
+          error: "OpenCode Go credentials not configured",
+        };
+      }
+      return usageApi.getOpencodeGoQuota(
+        opencodeGoWorkspaceId,
+        opencodeGoAuthCookie,
+      );
+    },
+    enabled: usageEnabled && isOpencodeGo,
+    refetchInterval:
+      isOpencodeGo && shouldAutoQuery && autoQueryInterval > 0
+        ? Math.max(autoQueryInterval, 1) * 60 * 1000
+        : false,
+    refetchIntervalInBackground: true,
+    staleTime:
+      autoQueryInterval > 0 ? autoQueryInterval * 60 * 1000 : 5 * 60 * 1000,
+    retry: 1,
+    retryDelay: 1500,
   });
+
+  // ── 普通用量查询 ──
+  const usageQuery = useUsageQuery(providerId, appId, {
+    enabled: usageEnabled && !isOpencodeGo,
+    autoQueryInterval: isOpencodeGo ? 0 : autoQueryInterval,
+  });
+
+  // ── 选择数据源 ──
+  const queryToUse = isOpencodeGo ? opencodeGoQuery : usageQuery;
+  const { data: usage, isFetching: loading, refetch } = queryToUse;
+  const lastQueriedAt = isOpencodeGo
+    ? opencodeGoQuery.dataUpdatedAt > 0
+      ? opencodeGoQuery.dataUpdatedAt
+      : null
+    : usageQuery.lastQueriedAt;
 
   // 🆕 定期更新当前时间，用于刷新相对时间显示
   const [now, setNow] = React.useState(Date.now());
@@ -136,6 +192,9 @@ const UsageFooter: React.FC<UsageFooterProps> = ({
 
   // 无数据时不显示
   if (usageDataList.length === 0) return null;
+  const opencodeGoWindows = isOpencodeGo
+    ? parseOpencodeGoUsageWindows(usageDataList[0])
+    : [];
 
   // ── Token Plan：订阅风格内联渲染（百分比徽章 + 倒计时） ──
   if (isTokenPlan && inline) {
@@ -217,54 +276,62 @@ const UsageFooter: React.FC<UsageFooterProps> = ({
 
         {/* 第二行：用量和剩余 */}
         <div className="flex items-center gap-2">
-          {/* 已用 */}
-          {firstUsage.used !== undefined && (
-            <div className="flex items-center gap-0.5">
-              <span className="text-gray-500 dark:text-gray-400">
-                {t("usage.used")}
-              </span>
-              <span className="tabular-nums text-gray-600 dark:text-gray-400 font-medium">
-                {firstUsage.used.toFixed(2)}
-              </span>
-            </div>
-          )}
+          {isOpencodeGo && opencodeGoWindows.length > 0 ? (
+            opencodeGoWindows.map((window) => (
+              <OpencodeGoWindowBadge key={window.label} window={window} />
+            ))
+          ) : (
+            <>
+              {/* 已用 */}
+              {firstUsage.used !== undefined && (
+                <div className="flex items-center gap-0.5">
+                  <span className="text-gray-500 dark:text-gray-400">
+                    {t("usage.used")}
+                  </span>
+                  <span className="tabular-nums text-gray-600 dark:text-gray-400 font-medium">
+                    {firstUsage.used.toFixed(2)}
+                  </span>
+                </div>
+              )}
 
-          {/* 剩余 */}
-          {firstUsage.remaining !== undefined && (
-            <div className="flex items-center gap-0.5">
-              <span className="text-gray-500 dark:text-gray-400">
-                {t("usage.remaining")}
-              </span>
-              <span
-                className={`font-semibold tabular-nums ${
-                  isExpired
-                    ? "text-red-500 dark:text-red-400"
-                    : firstUsage.remaining <
-                        (firstUsage.total || firstUsage.remaining) * 0.1
-                      ? "text-orange-500 dark:text-orange-400"
-                      : "text-green-600 dark:text-green-400"
-                }`}
-              >
-                {firstUsage.remaining.toFixed(2)}
-              </span>
-            </div>
-          )}
+              {/* 剩余 */}
+              {firstUsage.remaining !== undefined && (
+                <div className="flex items-center gap-0.5">
+                  <span className="text-gray-500 dark:text-gray-400">
+                    {t("usage.remaining")}
+                  </span>
+                  <span
+                    className={`font-semibold tabular-nums ${
+                      isExpired
+                        ? "text-red-500 dark:text-red-400"
+                        : firstUsage.remaining <
+                            (firstUsage.total || firstUsage.remaining) * 0.1
+                          ? "text-orange-500 dark:text-orange-400"
+                          : "text-green-600 dark:text-green-400"
+                    }`}
+                  >
+                    {firstUsage.remaining.toFixed(2)}
+                  </span>
+                </div>
+              )}
 
-          {/* 单位 */}
-          {firstUsage.unit && (
-            <span className="text-gray-500 dark:text-gray-400">
-              {firstUsage.unit}
-            </span>
-          )}
+              {/* 单位 */}
+              {firstUsage.unit && (
+                <span className="text-gray-500 dark:text-gray-400">
+                  {firstUsage.unit}
+                </span>
+              )}
 
-          {/* 扩展字段 extra */}
-          {firstUsage.extra && (
-            <span
-              className="text-gray-500 dark:text-gray-400 truncate max-w-[150px]"
-              title={firstUsage.extra}
-            >
-              {firstUsage.extra}
-            </span>
+              {/* 扩展字段 extra */}
+              {firstUsage.extra && (
+                <span
+                  className="text-gray-500 dark:text-gray-400 truncate max-w-[150px]"
+                  title={firstUsage.extra}
+                >
+                  {firstUsage.extra}
+                </span>
+              )}
+            </>
           )}
         </div>
       </div>
@@ -299,15 +366,112 @@ const UsageFooter: React.FC<UsageFooterProps> = ({
 
       {/* 套餐列表 */}
       <div className="flex flex-col gap-3">
-        {usageDataList.map((usageData, index) => (
-          <UsagePlanItem key={index} data={usageData} />
-        ))}
+        {isOpencodeGo && opencodeGoWindows.length > 0 ? (
+          <OpencodeGoPlanItem
+            data={usageDataList[0]}
+            windows={opencodeGoWindows}
+          />
+        ) : (
+          usageDataList.map((usageData, index) => (
+            <UsagePlanItem key={index} data={usageData} />
+          ))
+        )}
       </div>
     </div>
   );
 };
 
 // ── 通用用量组件 ────────────────────────────────────────────
+
+const OpencodeGoWindowBadge: React.FC<{
+  window: OpencodeGoUsageWindow;
+}> = ({ window }) => {
+  const { t } = useTranslation();
+  const isLow = window.remaining < window.total * 0.1;
+  return (
+    <div
+      className={`font-semibold tabular-nums ${
+        isLow
+          ? "text-orange-500 dark:text-orange-400"
+          : "text-green-600 dark:text-green-400"
+      }`}
+    >
+      {formatOpencodeGoInlineWindow(t, window)}
+    </div>
+  );
+};
+
+const OpencodeGoPlanItem: React.FC<{
+  data: UsageData;
+  windows: OpencodeGoUsageWindow[];
+}> = ({ data, windows }) => {
+  const { t } = useTranslation();
+
+  return (
+    <div className="flex items-start gap-3">
+      <div
+        className="text-xs text-gray-500 dark:text-gray-400 min-w-0"
+        style={{ width: "25%" }}
+      >
+        <span className="font-medium truncate block" title={data.planName}>
+          💰 {data.planName || "OpenCode GO"}
+        </span>
+      </div>
+
+      <div className="flex-1 flex flex-col gap-2">
+        {windows.map((window) => {
+          const isLow = window.remaining < window.total * 0.1;
+          return (
+            <div key={window.label} className="flex items-center gap-3 text-xs">
+              <div className="text-gray-500 dark:text-gray-400 font-medium w-16 flex-shrink-0">
+                {window.label}
+              </div>
+              <div className="flex-1 h-2 bg-gray-100 dark:bg-gray-800 rounded-full overflow-hidden">
+                <div
+                  className={`h-full rounded-full transition-all ${
+                    window.used >= USAGE_CRITICAL_THRESHOLD
+                      ? "bg-red-500"
+                      : window.used >= USAGE_WARNING_THRESHOLD
+                        ? "bg-orange-500"
+                        : "bg-green-500"
+                  }`}
+                  style={{ width: `${Math.min(window.used, 100)}%` }}
+                />
+              </div>
+              <div className="flex items-center justify-end gap-2 flex-shrink-0 w-44">
+                <span className="text-gray-500 dark:text-gray-400">
+                  {t("usage.used")}
+                </span>
+                <span className="tabular-nums text-gray-600 dark:text-gray-400">
+                  {window.used.toFixed(0)}
+                  {window.unit}
+                </span>
+                <span className="text-gray-500 dark:text-gray-400">
+                  {t("usage.remaining")}
+                </span>
+                <span
+                  className={`font-semibold tabular-nums ${
+                    isLow
+                      ? "text-orange-500 dark:text-orange-400"
+                      : "text-green-600 dark:text-green-400"
+                  }`}
+                >
+                  {window.remaining.toFixed(0)}
+                  {window.unit}
+                </span>
+                {window.resetIn && (
+                  <span className="text-muted-foreground/60">
+                    {window.resetIn}
+                  </span>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+};
 
 // 单个套餐数据展示组件
 const UsagePlanItem: React.FC<{ data: UsageData }> = ({ data }) => {

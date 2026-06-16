@@ -251,6 +251,14 @@ pub struct UsageScript {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[serde(rename = "codingPlanProvider")]
     pub coding_plan_provider: Option<String>,
+    /// OpenCode Go Workspace ID
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(rename = "opencodeGoWorkspaceId")]
+    pub opencode_go_workspace_id: Option<String>,
+    /// OpenCode Go 认证 Cookie
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(rename = "opencodeGoAuthCookie")]
+    pub opencode_go_auth_cookie: Option<String>,
 }
 
 /// 用量数据

@@ -1086,6 +1086,8 @@ mod native_query_credentials_tests {
             template_type: Some("token_plan".to_string()),
             auto_query_interval: None,
             coding_plan_provider: coding_plan_provider.map(str::to_string),
+            opencode_go_workspace_id: None,
+            opencode_go_auth_cookie: None,
         }
     }
 
