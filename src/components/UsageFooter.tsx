@@ -9,8 +9,8 @@ import { usageApi } from "@/lib/api/usage";
 import { TierBadge } from "@/components/SubscriptionQuotaFooter";
 import type { QuotaTier } from "@/types/subscription";
 import {
-  formatOpencodeGoInlineWindow,
   getOpencodeGoUsageQueryKey,
+  getWindowLabelI18nKey,
   isOpencodeGoTemplate,
   parseOpencodeGoUsageWindows,
   type OpencodeGoUsageWindow,
@@ -275,65 +275,68 @@ const UsageFooter: React.FC<UsageFooterProps> = ({
         </div>
 
         {/* 第二行：用量和剩余 */}
-        <div className="flex items-center gap-2">
-          {isOpencodeGo && opencodeGoWindows.length > 0 ? (
-            opencodeGoWindows.map((window) => (
+        {isOpencodeGo && opencodeGoWindows.length > 0 ? (
+          <div
+            className="grid gap-x-3 gap-y-0.5 text-xs"
+            style={{ gridTemplateColumns: "auto auto auto auto" }}
+          >
+            {opencodeGoWindows.map((window) => (
               <OpencodeGoWindowBadge key={window.label} window={window} />
-            ))
-          ) : (
-            <>
-              {/* 已用 */}
-              {firstUsage.used !== undefined && (
-                <div className="flex items-center gap-0.5">
-                  <span className="text-gray-500 dark:text-gray-400">
-                    {t("usage.used")}
-                  </span>
-                  <span className="tabular-nums text-gray-600 dark:text-gray-400 font-medium">
-                    {firstUsage.used.toFixed(2)}
-                  </span>
-                </div>
-              )}
-
-              {/* 剩余 */}
-              {firstUsage.remaining !== undefined && (
-                <div className="flex items-center gap-0.5">
-                  <span className="text-gray-500 dark:text-gray-400">
-                    {t("usage.remaining")}
-                  </span>
-                  <span
-                    className={`font-semibold tabular-nums ${
-                      isExpired
-                        ? "text-red-500 dark:text-red-400"
-                        : firstUsage.remaining <
-                            (firstUsage.total || firstUsage.remaining) * 0.1
-                          ? "text-orange-500 dark:text-orange-400"
-                          : "text-green-600 dark:text-green-400"
-                    }`}
-                  >
-                    {firstUsage.remaining.toFixed(2)}
-                  </span>
-                </div>
-              )}
-
-              {/* 单位 */}
-              {firstUsage.unit && (
+            ))}
+          </div>
+        ) : (
+          <div className="flex items-center gap-2">
+            {/* 已用 */}
+            {firstUsage.used !== undefined && (
+              <div className="flex items-center gap-0.5">
                 <span className="text-gray-500 dark:text-gray-400">
-                  {firstUsage.unit}
+                  {t("usage.used")}
                 </span>
-              )}
+                <span className="tabular-nums text-gray-600 dark:text-gray-400 font-medium">
+                  {firstUsage.used.toFixed(2)}
+                </span>
+              </div>
+            )}
 
-              {/* 扩展字段 extra */}
-              {firstUsage.extra && (
-                <span
-                  className="text-gray-500 dark:text-gray-400 truncate max-w-[150px]"
-                  title={firstUsage.extra}
-                >
-                  {firstUsage.extra}
+            {/* 剩余 */}
+            {firstUsage.remaining !== undefined && (
+              <div className="flex items-center gap-0.5">
+                <span className="text-gray-500 dark:text-gray-400">
+                  {t("usage.remaining")}
                 </span>
-              )}
-            </>
-          )}
-        </div>
+                <span
+                  className={`font-semibold tabular-nums ${
+                    isExpired
+                      ? "text-red-500 dark:text-red-400"
+                      : firstUsage.remaining <
+                          (firstUsage.total || firstUsage.remaining) * 0.1
+                        ? "text-orange-500 dark:text-orange-400"
+                        : "text-green-600 dark:text-green-400"
+                  }`}
+                >
+                  {firstUsage.remaining.toFixed(2)}
+                </span>
+              </div>
+            )}
+
+            {/* 单位 */}
+            {firstUsage.unit && (
+              <span className="text-gray-500 dark:text-gray-400">
+                {firstUsage.unit}
+              </span>
+            )}
+
+            {/* 扩展字段 extra */}
+            {firstUsage.extra && (
+              <span
+                className="text-gray-500 dark:text-gray-400 truncate max-w-[150px]"
+                title={firstUsage.extra}
+              >
+                {firstUsage.extra}
+              </span>
+            )}
+          </div>
+        )}
       </div>
     );
   }
@@ -388,16 +391,31 @@ const OpencodeGoWindowBadge: React.FC<{
 }> = ({ window }) => {
   const { t } = useTranslation();
   const isLow = window.remaining < window.total * 0.1;
+  const labelKey = getWindowLabelI18nKey(window.label);
+  const label = labelKey !== window.label ? t(labelKey) : window.label;
+  const remaining = window.remaining.toFixed(0);
+  const resetIn = (window.resetIn?.replace(/^▼/, "") ?? "").trim();
+
   return (
-    <div
-      className={`font-semibold tabular-nums ${
-        isLow
-          ? "text-orange-500 dark:text-orange-400"
-          : "text-green-600 dark:text-green-400"
-      }`}
-    >
-      {formatOpencodeGoInlineWindow(t, window)}
-    </div>
+    <>
+      <span className="tabular-nums text-right whitespace-nowrap">
+        {label}
+      </span>
+      <span className="whitespace-nowrap">{t("usage.remaining")}</span>
+      <span
+        className={`tabular-nums font-semibold text-right whitespace-nowrap ${
+          isLow
+            ? "text-orange-500 dark:text-orange-400"
+            : "text-green-600 dark:text-green-400"
+        }`}
+      >
+        {remaining}
+        {window.unit}
+      </span>
+      <span className="tabular-nums whitespace-nowrap">
+        {resetIn ? ` [${resetIn}]` : ""}
+      </span>
+    </>
   );
 };
 
