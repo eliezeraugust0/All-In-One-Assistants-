@@ -398,9 +398,7 @@ const OpencodeGoWindowBadge: React.FC<{
 
   return (
     <>
-      <span className="tabular-nums text-right whitespace-nowrap">
-        {label}
-      </span>
+      <span className="tabular-nums text-right whitespace-nowrap">{label}</span>
       <span className="whitespace-nowrap">{t("usage.remaining")}</span>
       <span
         className={`tabular-nums font-semibold text-right whitespace-nowrap ${
