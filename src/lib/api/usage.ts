@@ -183,4 +183,15 @@ export const usageApi = {
   getDataSourceBreakdown: async (): Promise<DataSourceSummary[]> => {
     return invoke("get_usage_data_sources");
   },
+
+  // OpenCode Go 套餐用量查询
+  getOpencodeGoQuota: async (
+    workspaceId: string,
+    authCookie: string,
+  ): Promise<UsageResult> => {
+    return invoke("get_opencode_go_quota", {
+      workspaceId,
+      authCookie,
+    });
+  },
 };

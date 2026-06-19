@@ -1524,7 +1524,11 @@
     "modelsDevTruncated": "Showing first {{shown}} of {{total}} results — refine your search",
     "modelsDevDefaultHint": "Showing the {{shown}} most recently released models (of {{total}}) — type to search all",
     "cacheReadCostPerMillion": "Cache Read Cost (per million tokens, USD)",
-    "cacheCreationCostPerMillion": "Cache Write Cost (per million tokens, USD)"
+    "cacheCreationCostPerMillion": "Cache Write Cost (per million tokens, USD)",
+    "opencodeGoInlineFormat": "{{label}} remaining {{remaining}}{{unit}}{{resetIn}}",
+    "windowLabelWeekly": "Weekly",
+    "windowLabelMonthly": "Monthly",
+    "opencodeGoAuthWarning": "Your auth cookie will be stored locally on disk. Do not share config exports that contain this credential."
   },
   "usageScript": {
     "title": "Configure Usage Query",
@@ -1540,10 +1544,13 @@
     "templateTokenPlan": "Token Plan",
     "templateBalance": "Official",
     "templateOfficialSubscription": "Official Subscription",
+    "templateOpencodeGo": "OpenCode Go",
     "copilotAutoAuth": "Auto OAuth authentication, no manual credentials needed",
     "tokenPlanHint": "Automatically uses the provider's API Key and Base URL to query Token Plan quota",
     "balanceHint": "Automatically uses the provider's API Key to query account balance",
     "officialSubscriptionHint": "Reads the local CLI OAuth credentials and calls the official API to query subscription quota. Disabled by default and only requests after you enable it.",
+    "opencodeGoHint": "Enter your OpenCode Go workspace ID and auth cookie to query subscription usage",
+    "opencodeGoMissingFields": "Please fill in both Workspace ID and Auth Cookie",
     "resetDate": "Reset date",
     "premiumRequests": "Premium Requests",
     "credentialsConfig": "Credentials",

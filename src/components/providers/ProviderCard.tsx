@@ -26,6 +26,7 @@ import {
 } from "@/utils/providerConfigUtils";
 import { useProviderHealth } from "@/lib/query/failover";
 import { useUsageQuery } from "@/lib/query/queries";
+import { isOpencodeGoTemplate } from "@/utils/opencodeGoUsage";
 
 interface DragHandleProps {
   attributes: DraggableAttributes;
@@ -197,6 +198,9 @@ export function ProviderCard({
   const isOfficialSubscriptionUsage =
     provider.meta?.usage_script?.templateType ===
     TEMPLATE_TYPES.OFFICIAL_SUBSCRIPTION;
+  const isOpencodeGoUsage = isOpencodeGoTemplate(
+    provider.meta?.usage_script?.templateType,
+  );
   const officialSubscriptionEnabled =
     supportsOfficialSubscription && usageEnabled && isOfficialSubscriptionUsage;
   // 官方判定只认显式 category === "official"（SSOT），不回退 isOfficial 的空字段启发式。
@@ -243,7 +247,11 @@ export function ProviderCard({
     : 0;
 
   const { data: usage } = useUsageQuery(provider.id, appId, {
-    enabled: usageEnabled && !isOfficial && !isOfficialSubscriptionUsage,
+    enabled:
+      usageEnabled &&
+      !isOfficial &&
+      !isOfficialSubscriptionUsage &&
+      !isOpencodeGoUsage,
     autoQueryInterval,
   });
 
@@ -490,6 +498,16 @@ export function ProviderCard({
                       provider.meta?.usage_script?.autoQueryInterval ?? 0
                     }
                   />
+                ) : isOpencodeGoUsage ? (
+                  <UsageFooter
+                    provider={provider}
+                    providerId={provider.id}
+                    appId={appId}
+                    usageEnabled={usageEnabled}
+                    isCurrent={isCurrent}
+                    isInConfig={isInConfig}
+                    inline={true}
+                  />
                 ) : null
               ) : hasMultiplePlans ? (
                 <div className="flex items-center gap-2 text-xs text-gray-600 dark:text-gray-400">
@@ -558,7 +576,9 @@ export function ProviderCard({
                   : undefined
               }
               onConfigureUsage={
-                (isOfficial && !supportsOfficialSubscription) ||
+                (isOfficial &&
+                  !supportsOfficialSubscription &&
+                  !isOpencodeGoUsage) ||
                 isCopilot ||
                 isCodexOauth
                   ? undefined
